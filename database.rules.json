@@ -1,0 +1,58 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "elimu24": {
+      "users": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "name": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 24"
+          },
+          "classId": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isString() && newData.val().length <= 10"
+          },
+          "points": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= (data.exists() ? data.val() + 100 : 100)"
+          },
+          "cents": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= (data.exists() ? data.val() + 200 : 200)"
+          },
+          "streak": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 5000"
+          },
+          "solved": {
+            ".write": "auth != null && auth.uid === $uid"
+          },
+          "premiumUntil": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": { ".validate": false }
+        }
+      },
+      "leaderboard": {
+        ".read": "auth != null",
+        "$uid": {
+          ".write": "auth != null && auth.uid === $uid",
+          ".validate": "newData.hasChildren(['name','points'])",
+          "name": { ".validate": "newData.isString() && newData.val().length <= 24" },
+          "points": { ".validate": "newData.isNumber() && newData.val() >= 0" },
+          "$other": { ".validate": false }
+        }
+      },
+      "requests": {
+        "$uid": {
+          "$id": {
+            ".write": "auth != null && auth.uid === $uid && !data.exists()",
+            ".validate": "newData.hasChildren(['cents','at'])"
+          }
+        }
+      }
+    }
+  }
+}
