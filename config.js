@@ -1,0 +1,22 @@
+/* App settings you may want to change. Money is stored in cents, so 4 cents = Ksh 0.04. */
+window.ELIMU_CONFIG = {
+  appName: "Elimu24 Academy",
+
+  // Quiz rules
+  freeQuestions: 15,        // first N questions of every subject are free
+  sessionLength: 10,        // questions per quiz round
+  pointsPerCorrect: 2,      // points for a correct answer (only the first time a question is answered correctly)
+  centsPerCorrect: 4,       // 4 cents = Ksh 0.04
+  minWithdrawCents: 500,    // Ksh 5.00
+
+  // Premium (manual M-Pesa approval, see README)
+  premium: {
+    priceKsh: 10,
+    hours: 12,
+    mpesaNumber: "0740185347",
+    mpesaName: "Amani Mwaka"
+  },
+
+  // Top-level folder name inside the Firebase Realtime Database
+  dbRoot: "elimu24"
+};
