@@ -1,5 +1,5 @@
 /* Offline cache. Change VERSION whenever you upload new files so phones refresh. */
-var VERSION = "elimu24-v5";
+var VERSION = "elimu24-v6";
 var FILES = ["./", "index.html", "style.css", "app.js", "config.js", "firebase-config.js", "manifest.json",
   "content/classes.js", "content/videos.js", "content/g4.js", "content/g7.js", "content/g8.js", "content/g9.js", "content/g5.js", "content/g6.js", "content/form1.js", "content/form2.js", "content/form3.js", "content/form4.js",
   "icons/icon-192.png", "icons/icon-512.png"];
