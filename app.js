@@ -71,7 +71,7 @@
   }
   function youtubeId(v) {
     if (!v) return "";
-    var m = String(v).match(/(?:youtu\.be\/|v=|embed\/)([A-Za-z0-9_-]{11})/);
+    var m = String(v).match(/(?:youtu\.be\/|[?&]v=|\/embed\/|\/shorts\/|\/live\/|\/v\/)([A-Za-z0-9_-]{11})/);
     if (m) return m[1];
     return /^[A-Za-z0-9_-]{11}$/.test(v) ? v : "";
   }
