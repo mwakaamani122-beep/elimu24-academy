@@ -44,6 +44,9 @@
   function solvedCount(cid, sub) {
     var n = 0; for (var i = 0; i < sub.quiz.length; i++) if (S.solved[cid + "|" + sub.id + "|" + i]) n++; return n;
   }
+  function lessonVideo(cid, sid, i, l) {
+    return (l && l.video) || (E.videos && E.videos[cid + "|" + sid + "|" + i]) || "";
+  }
   function youtubeId(v) {
     if (!v) return "";
     var m = String(v).match(/(?:youtu\.be\/|v=|embed\/)([A-Za-z0-9_-]{11})/);
@@ -132,7 +135,7 @@
     if (!sub) return go("home");
     var free = Math.min(C.freeQuestions, sub.quiz.length), locked = sub.quiz.length - free;
     var lessons = (sub.lessons || []).map(function (l, i) {
-      return '<button class="row" data-go="lesson" data-sid="' + h(sub.id) + '" data-i="' + i + '"><span class="ico">' + (l.video ? "🎬" : "📖") +
+      return '<button class="row" data-go="lesson" data-sid="' + h(sub.id) + '" data-i="' + i + '"><span class="ico">' + (lessonVideo(S.classId, sub.id, i, l) ? "🎬" : "📖") +
         "</span><span><b>" + h(l.title) + "</b></span><em>›</em></button>";
     }).join("");
     var topics = (sub.topics || []).map(function (t) { return '<span class="tag">' + h(t) + "</span>"; }).join("");
@@ -150,12 +153,14 @@
   function vLesson() {
     var sub = getSubject(S.classId, route.sid), l = sub && sub.lessons[route.i];
     if (!l) return go("home");
-    var yt = youtubeId(l.video);
+    var yt = youtubeId(lessonVideo(S.classId, sub.id, route.i, l));
     var video = yt ? '<div class="video"><iframe src="https://www.youtube-nocookie.com/embed/' + yt +
       '" title="' + h(l.title) + '" allow="accelerometer; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>' : "";
     var paras = String(l.body || "").split(/\n\s*\n/).map(function (p) { return "<p>" + h(p).replace(/\n/g, "<br>") + "</p>"; }).join("");
     $app.innerHTML = shell("learn", '<button class="back" data-go="subject" data-sid="' + h(sub.id) + '">‹ Back</button><article class="card lesson"><h2>' +
-      h(l.title) + "</h2>" + video + paras + '<button class="btn" data-quiz="' + h(sub.id) + '">Practise with a quiz</button></article>');
+      h(l.title) + "</h2>" + video + paras + (sub.lessons[route.i + 1]
+      ? '<button class="btn" data-go="lesson" data-sid="' + h(sub.id) + '" data-i="' + (route.i + 1) + '">Next lesson ›</button>' : "") +
+      '<button class="btn ghost" data-quiz="' + h(sub.id) + '">Practise with a quiz</button></article>');
   }
 
   /* ---------- quiz ---------- */
