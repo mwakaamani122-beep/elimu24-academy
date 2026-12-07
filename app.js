@@ -44,6 +44,28 @@
   function solvedCount(cid, sub) {
     var n = 0; for (var i = 0; i < sub.quiz.length; i++) if (S.solved[cid + "|" + sub.id + "|" + i]) n++; return n;
   }
+  /* ---------- cloud videos (set by the admin panel, stored in Firebase) ---------- */
+  var VKEY = "elimu24_videos_v1";
+  function fbOn() { var f = window.ELIMU_FIREBASE; return !!f && !/YOUR_/.test(f.apiKey || "YOUR_") && !!f.databaseURL; }
+  function ckey(cid, sid, i) { return cid + "__" + sid + "__" + i; }
+  function applyCloud(obj) {
+    E.videos = E.videos || {};
+    Object.keys(obj || {}).forEach(function (k) {
+      var p = k.split("__"); if (p.length === 3 && typeof obj[k] === "string") E.videos[p[0] + "|" + p[1] + "|" + p[2]] = obj[k];
+    });
+  }
+  function loadCloudVideos() {
+    try { applyCloud(JSON.parse(localStorage.getItem(VKEY) || "{}")); } catch (e) {}
+    if (!fbOn() || !navigator.onLine || !window.fetch) return;
+    fetch(window.ELIMU_FIREBASE.databaseURL.replace(/\/$/, "") + "/" + C.dbRoot + "/videos.json")
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (obj) {
+        if (!obj || typeof obj !== "object") return;
+        applyCloud(obj);
+        try { localStorage.setItem(VKEY, JSON.stringify(obj)); } catch (e) {}
+        if (route.v === "subject" || route.v === "lesson") render();
+      }).catch(function () {});
+  }
   function lessonVideo(cid, sid, i, l) {
     return (l && l.video) || (E.videos && E.videos[cid + "|" + sid + "|" + i]) || "";
   }
@@ -292,18 +314,90 @@
     toast("Request prepared. Send it on WhatsApp.");
   }
 
+  /* ---------- admin panel (open the site with #admin at the end of the link) ---------- */
+  var A = { cls: "", sid: "", user: null, admin: null, loading: false, sdk: null };
+  var SDK = "https://www.gstatic.com/firebasejs/10.12.2/";
+  function loadScript(src) {
+    return new Promise(function (res, rej) { var s = document.createElement("script"); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
+  }
+  function adminSdk() {
+    if (A.sdk) return A.sdk;
+    A.sdk = loadScript(SDK + "firebase-app-compat.js").then(function () { return loadScript(SDK + "firebase-auth-compat.js"); })
+      .then(function () { return loadScript(SDK + "firebase-database-compat.js"); })
+      .then(function () {
+        firebase.initializeApp(window.ELIMU_FIREBASE);
+        firebase.auth().onAuthStateChanged(function (u) {
+          A.user = u; A.admin = null;
+          if (u) firebase.database().ref(C.dbRoot + "/admins/" + u.uid).once("value").then(function (s) { A.admin = s.val() === true; if (route.v === "admin") render(); }).catch(function () { A.admin = false; if (route.v === "admin") render(); });
+          if (route.v === "admin") render();
+        });
+      });
+    return A.sdk;
+  }
+  function vAdmin() {
+    var body = "<h2>🛠 Admin: lesson videos</h2>";
+    if (!fbOn()) body += '<div class="card"><p>Firebase is not set up yet. Fill in <b>firebase-config.js</b> first.</p></div>';
+    else if (!A.sdk) { adminSdk().then(function () { if (route.v === "admin") render(); }).catch(function () { A.sdk = null; toast("Could not reach Firebase. Check the internet."); }); body += '<div class="card"><p>Loading…</p></div>'; }
+    else if (!window.firebase || !A.user) {
+      body += '<div class="card"><label class="field">Admin email<input id="adm-mail" type="email" autocomplete="username"></label>' +
+        '<label class="field">Password<input id="adm-pass" type="password" autocomplete="current-password"></label>' +
+        '<button class="btn wide" data-adm="login">Sign in</button></div>';
+    } else if (A.admin === null) body += '<div class="card"><p>Checking your access…</p></div>';
+    else if (!A.admin) {
+      body += '<div class="card"><p>Signed in as <b>' + h(A.user.email) + '</b>, but this account is not an admin yet.</p>' +
+        "<p>In Firebase console, open Realtime Database and add this: <b>" + h(C.dbRoot) + "/admins/" + h(A.user.uid) + "</b> with the value <b>true</b>.</p>" +
+        '<button class="btn ghost wide" data-adm="logout">Sign out</button></div>';
+    } else {
+      var classes = E.classes.filter(function (c) { return E.hasContent(c.id); });
+      if (!A.cls || !E.hasContent(A.cls)) A.cls = classes[0] ? classes[0].id : "";
+      var subs = A.cls ? E.content[A.cls].subjects : [];
+      if (!subs.some(function (s) { return s.id === A.sid; })) A.sid = subs[0] ? subs[0].id : "";
+      var sub = getSubject(A.cls, A.sid), rows = "";
+      if (sub) rows = (sub.lessons || []).map(function (l, i) {
+        var cur = (E.videos && E.videos[A.cls + "|" + A.sid + "|" + i]) || l.video || "";
+        return '<div class="card"><b>' + (i + 1) + ". " + h(l.title) + '</b><input class="vin" id="adm-v-' + i + '" placeholder="Paste YouTube link" value="' + h(cur) + '">' +
+          '<button class="btn" data-adm="save" data-i="' + i + '">Save</button><button class="btn ghost" data-adm="del" data-i="' + i + '">Remove video</button></div>';
+      }).join("") || '<div class="card"><p>This subject has no lessons yet.</p></div>';
+      body += "<p>Signed in as <b>" + h(A.user.email) + '</b> <button class="back" data-adm="logout">Sign out</button></p>' +
+        '<label class="field">Class<select id="adm-class">' + classes.map(function (c) { return '<option value="' + c.id + '"' + (c.id === A.cls ? " selected" : "") + ">" + h(c.name) + "</option>"; }).join("") + "</select></label>" +
+        '<label class="field">Subject<select id="adm-sub">' + subs.map(function (s) { return '<option value="' + s.id + '"' + (s.id === A.sid ? " selected" : "") + ">" + h(s.name) + "</option>"; }).join("") + "</select></label>" + rows;
+    }
+    $app.innerHTML = topbar() + '<main class="wrap">' + body + "</main>" + nav("profile");
+  }
+  function adminAction(d) {
+    if (d.adm === "login") {
+      var m = document.getElementById("adm-mail").value.trim(), p = document.getElementById("adm-pass").value;
+      if (!m || !p) return toast("Type email and password.");
+      return firebase.auth().signInWithEmailAndPassword(m, p).catch(function (e) { toast("Sign-in failed: " + (e.code || e.message)); });
+    }
+    if (d.adm === "logout") return firebase.auth().signOut();
+    var i = +d.i, key = ckey(A.cls, A.sid, i), ref = firebase.database().ref(C.dbRoot + "/videos/" + key);
+    if (d.adm === "save") {
+      var raw = document.getElementById("adm-v-" + i).value.trim(), id = youtubeId(raw);
+      if (!id) return toast("That is not a valid YouTube link.");
+      var url = "https://youtu.be/" + id;
+      return ref.set(url).then(function () { E.videos = E.videos || {}; E.videos[A.cls + "|" + A.sid + "|" + i] = url; toast("Saved ✓"); render(); })
+        .catch(function () { toast("Not saved. Are you an admin?"); });
+    }
+    if (d.adm === "del") {
+      return ref.remove().then(function () { delete (E.videos || {})[A.cls + "|" + A.sid + "|" + i]; toast("Removed"); render(); })
+        .catch(function () { toast("Not removed. Are you an admin?"); });
+    }
+  }
+
   /* ---------- router & events ---------- */
   function render() {
     var v = route.v;
-    if (!S.classId && v !== "welcome") { route = { v: "welcome" }; v = "welcome"; }
+    if (!S.classId && v !== "welcome" && v !== "admin") { route = { v: "welcome" }; v = "welcome"; }
     ({ welcome: vWelcome, home: vHome, learn: vLearn, classes: vClasses, subject: vSubject, lesson: vLesson,
-       quiz: vQuiz, premium: vPremium, profile: vProfile }[v] || vHome)();
+       quiz: vQuiz, premium: vPremium, profile: vProfile, admin: vAdmin }[v] || vHome)();
   }
 
   document.addEventListener("click", function (ev) {
-    var el = ev.target.closest("[data-pick],[data-go],[data-quiz],[data-opt],[data-next],[data-code],[data-withdraw],[data-savename],[data-reset]");
+    var el = ev.target.closest("[data-pick],[data-go],[data-quiz],[data-opt],[data-next],[data-code],[data-withdraw],[data-savename],[data-reset],[data-adm]");
     if (!el) return;
     var d = el.dataset;
+    if (d.adm) return adminAction(d);
     if (d.pick) {
       var nmEl = document.getElementById("nm");
       if (nmEl) { S.name = nmEl.value.trim(); }
@@ -325,8 +419,15 @@
     }
   });
 
+  document.addEventListener("change", function (ev) {
+    if (ev.target.id === "adm-class") { A.cls = ev.target.value; A.sid = ""; render(); }
+    if (ev.target.id === "adm-sub") { A.sid = ev.target.value; render(); }
+  });
+
   /* ---------- start ---------- */
+  if (location.hash === "#admin") route = { v: "admin" };
   render();
+  loadCloudVideos();
   if ("serviceWorker" in navigator && location.protocol.indexOf("http") === 0) {
     navigator.serviceWorker.register("sw.js").catch(function () {});
   }
