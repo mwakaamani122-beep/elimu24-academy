@@ -52,4 +52,5 @@ button{font:inherit;color:inherit;cursor:pointer}
 .bottom button{background:none;border:0;display:flex;flex-direction:column;align-items:center;font-size:.75rem;font-weight:800;color:var(--mute);padding:4px 24px}.bottom i{font-style:normal;font-size:1.5rem}.bottom .on{color:var(--pri)}
 #toast{position:fixed;left:50%;bottom:100px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:12px 18px;border-radius:14px;opacity:0;pointer-events:none;transition:.25s;z-index:20;max-width:90%;text-align:center}#toast.show{opacity:1;transform:translate(-50%,0)}
 #install{position:fixed;right:14px;bottom:100px;z-index:9;border:0;border-radius:99px;padding:12px 18px;font-weight:800;color:#fff;background:var(--ok);box-shadow:0 6px 16px rgba(0,0,0,.25)}
+.vin,select{display:block;width:100%;margin:8px 0;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
 [hidden]{display:none!important}
