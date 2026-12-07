@@ -32,7 +32,9 @@
           "premiumUntil": {
             ".validate": "newData.isNumber()"
           },
-          "$other": { ".validate": false }
+          "$other": {
+            ".validate": false
+          }
         }
       },
       "leaderboard": {
@@ -40,9 +42,15 @@
         "$uid": {
           ".write": "auth != null && auth.uid === $uid",
           ".validate": "newData.hasChildren(['name','points'])",
-          "name": { ".validate": "newData.isString() && newData.val().length <= 24" },
-          "points": { ".validate": "newData.isNumber() && newData.val() >= 0" },
-          "$other": { ".validate": false }
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 24"
+          },
+          "points": {
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "$other": {
+            ".validate": false
+          }
         }
       },
       "requests": {
@@ -51,6 +59,18 @@
             ".write": "auth != null && auth.uid === $uid && !data.exists()",
             ".validate": "newData.hasChildren(['cents','at'])"
           }
+        }
+      },
+      "videos": {
+        ".read": true,
+        "$key": {
+          ".write": "auth != null && root.child('elimu24/admins/' + auth.uid).val() === true",
+          ".validate": "newData.isString() && newData.val().matches(/^https:\\/\\/youtu\\.be\\/[A-Za-z0-9_-]{11}$/)"
+        }
+      },
+      "admins": {
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid"
         }
       }
     }
