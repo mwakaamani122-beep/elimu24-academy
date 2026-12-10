@@ -54,3 +54,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #install{position:fixed;right:14px;bottom:100px;z-index:9;border:0;border-radius:99px;padding:12px 18px;font-weight:800;color:#fff;background:var(--ok);box-shadow:0 6px 16px rgba(0,0,0,.25)}
 .vin,select{display:block;width:100%;margin:8px 0;padding:12px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--ink);font:inherit}
 [hidden]{display:none!important}
+.pills{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+.pill{border:2px solid var(--line);background:var(--card);border-radius:99px;padding:8px 14px;font-weight:800}
+.pill.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.row.me{outline:3px solid var(--pri)}
