@@ -22,7 +22,9 @@ window.ELIMU = window.ELIMU || {};
   E.levels.forEach(function (l) { E.classes = E.classes.concat(l.classes); });
 
   E.content = {};
-  E.addContent = function (id, data) { E.content[id] = data; };
+  E.addContent = function (id, data) {
+    if (E.content[id]) { E.content[id].subjects = E.content[id].subjects.concat(data.subjects); } else { E.content[id] = data; }
+  };
   E.hasContent = function (id) { return !!(E.content[id] && E.content[id].subjects && E.content[id].subjects.length); };
   E.classById = function (id) { return E.classes.filter(function (c) { return c.id === id; })[0] || null; };
 })(window.ELIMU);
