@@ -16,11 +16,11 @@
           },
           "points": {
             ".write": "auth != null && auth.uid === $uid",
-            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= (data.exists() ? data.val() + 100 : 100)"
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= (data.exists() ? data.val() + 2000 : 5000)"
           },
           "cents": {
             ".write": "auth != null && auth.uid === $uid",
-            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= (data.exists() ? data.val() + 200 : 200)"
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= (data.exists() ? data.val() + 4000 : 20000)"
           },
           "streak": {
             ".write": "auth != null && auth.uid === $uid",
@@ -30,12 +30,38 @@
             ".write": "auth != null && auth.uid === $uid"
           },
           "premiumUntil": {
+            ".write": "auth != null && root.child('elimu24/admins/' + auth.uid).val() === true",
             ".validate": "newData.isNumber()"
+          },
+          "lastDay": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isString() && newData.val().length <= 10"
+          },
+          "freeDay": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isString() && newData.val().length <= 10"
+          },
+          "freeUsed": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() < 1000000"
+          },
+          "answered": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "correct": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isNumber() && newData.val() >= 0"
+          },
+          "email": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isString() && newData.val().length <= 100"
           },
           "$other": {
             ".validate": false
           }
-        }
+        },
+        ".read": "root.child('elimu24/admins/' + auth.uid).val() === true"
       },
       "leaderboard": {
         ".read": "auth != null",
@@ -51,7 +77,10 @@
           "$other": {
             ".validate": false
           }
-        }
+        },
+        ".indexOn": [
+          "points"
+        ]
       },
       "requests": {
         "$uid": {
@@ -59,7 +88,8 @@
             ".write": "auth != null && auth.uid === $uid && !data.exists()",
             ".validate": "newData.hasChildren(['cents','at'])"
           }
-        }
+        },
+        ".read": "auth != null && root.child('elimu24/admins/' + auth.uid).val() === true"
       },
       "videos": {
         ".read": true,
@@ -71,6 +101,27 @@
       "admins": {
         "$uid": {
           ".read": "auth != null && auth.uid === $uid"
+        }
+      },
+      "payments": {
+        ".read": "auth != null && root.child('elimu24/admins/' + auth.uid).val() === true",
+        "$uid": {
+          "$id": {
+            ".write": "auth != null && ((auth.uid === $uid && !data.exists()) || root.child('elimu24/admins/' + auth.uid).val() === true)",
+            ".validate": "newData.hasChildren(['code','phone','at'])",
+            "code": {
+              ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{8,12}$/)"
+            },
+            "phone": {
+              ".validate": "newData.isString() && newData.val().length <= 13"
+            },
+            "at": {
+              ".validate": "newData.isNumber()"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
         }
       }
     }
