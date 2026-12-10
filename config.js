@@ -3,7 +3,8 @@ window.ELIMU_CONFIG = {
   appName: "Elimu24 Academy",
 
   // Quiz rules
-  freeQuestions: 15,        // first N questions of every subject are free
+  freeQuestions: 15,        // free questions for each student, counted across ALL subjects and classes together
+  freeResetDaily: false,    // true = the free questions come back every day; false = only 15 in total, then Premium
   sessionLength: 10,        // questions per quiz round
   pointsPerCorrect: 2,      // points for a correct answer (only the first time a question is answered correctly)
   centsPerCorrect: 4,       // 4 cents = Ksh 0.04
