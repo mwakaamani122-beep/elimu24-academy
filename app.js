@@ -129,6 +129,26 @@
       "<h2>Choose your class</h2>" + groups + "</main>";
   }
 
+  /* ---------- install button ---------- */
+  var deferred = null, installHelp = false;
+  function standalone() { return (window.matchMedia && matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; }
+  function installCard(force) {
+    var no = false; try { no = localStorage.getItem("elimu24_noinstall") === "1"; } catch (e) {}
+    if (standalone() || (!force && no)) return "";
+    var ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    return '<section class="card"><h3>📲 Install Elimu24</h3><p>Put the app on your phone and open it like any other app, even with weak internet.</p>' +
+      (installHelp ? '<p class="fb good">' + (ios ? "Tap the Share button at the bottom of Safari, then tap <b>Add to Home Screen</b>."
+        : "Tap the <b>⋮</b> menu at the top right of your browser, then tap <b>Install app</b> (or <b>Add to Home screen</b>).") + "</p>" : "") +
+      '<button class="btn wide" data-x="install">Install app</button>' + (force ? "" : '<button class="back" data-x="noinstall">Not now</button>') + "</section>";
+  }
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); deferred = e; if (route.v === "home" || route.v === "profile") render(); });
+  window.addEventListener("appinstalled", function () { deferred = null; toast("Installed 🎉 Open Elimu24 from your home screen."); render(); });
+  actions.install = function () {
+    if (deferred) { var d = deferred; deferred = null; d.prompt(); d.userChoice.then(function () { render(); }); return; }
+    installHelp = true; render();
+  };
+  actions.noinstall = function () { try { localStorage.setItem("elimu24_noinstall", "1"); } catch (e) {} render(); };
+
   function vHome() {
     var cls = E.classById(S.classId), has = cls && E.hasContent(cls.id);
     var subs = has ? E.content[cls.id].subjects : [];
@@ -139,6 +159,7 @@
     }).join("");
     var body = '<section class="card hi"><div><h2>Hi ' + h(S.name || "friend") + " 👋</h2><p>" + h(cls ? cls.name : "") +
       " · Level " + level() + '</p><p>' + quotaLine() + '</p>' + (locked() ? '<p>👀 Looking around. Your grade is ' + h(cname(S.homeClass)) + ".</p>" : "") + '</div><button class="btn ghost" data-go="classes">Change class</button></section>' +
+      installCard(false) +
       (has ? '<h2>Pick a subject</h2><div class="grid subs">' + cards + "</div>"
         : '<div class="card empty"><h3>Content for ' + h(cls ? cls.name : "this class") + " is coming soon 🚧</h3><p>Pick another class for now.</p></div>");
     $app.innerHTML = shell("home", body);
@@ -280,7 +301,7 @@
       '<section class="card"><h3>💰 Earnings</h3><p class="big">' + ksh(S.cents) + "</p><p>Minimum to withdraw: " + ksh(C.minWithdrawCents) + ". Withdrawals are checked and paid by hand.</p>" +
       '<button class="btn wide" data-withdraw="1" ' + (can ? "" : "disabled") + ">Request withdrawal</button></section>" +
       '<section class="card"><h3>⭐ Premium</h3><p>' + quotaLine() + '</p><button class="btn ghost wide" data-go="premium">Open Premium</button></section>' +
-      (hooks.accountCard ? hooks.accountCard() : "") +
+      installCard(true) + (hooks.accountCard ? hooks.accountCard() : "") +
       '<section class="card"><h3>Settings</h3><label class="field">Name<input id="nm2" maxlength="24" value="' + h(S.name) + '"></label>' +
       '<button class="btn ghost wide" data-savename="1">Save name</button><button class="btn ghost wide" data-go="classes">Change class</button>' +
       '<button class="btn danger wide" data-reset="1">Reset my progress</button>' +
