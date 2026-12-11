@@ -15,7 +15,9 @@ window.ELIMU_CONFIG = {
     priceKsh: 10,
     hours: 12,
     mpesaNumber: "0740185347",
-    mpesaName: "Amani Mwaka"
+    mpesaName: "Amani Mwaka",
+    requireMessage: true,   // student must paste the whole M-Pesa message (the app reads code, amount, name and time)
+    maxAgeMinutes: 60       // a payment message older than this cannot be used
   },
 
   // Top-level folder name inside the Firebase Realtime Database
