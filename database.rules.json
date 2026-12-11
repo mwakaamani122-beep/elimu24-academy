@@ -30,8 +30,8 @@
             ".write": "auth != null && auth.uid === $uid"
           },
           "premiumUntil": {
-            ".write": "auth != null && root.child('elimu24/admins/' + auth.uid).val() === true",
-            ".validate": "newData.isNumber()"
+            ".write": "auth != null && (auth.uid === $uid || root.child('elimu24/admins/' + auth.uid).val() === true)",
+            ".validate": "newData.isNumber() && (root.child('elimu24/admins/' + auth.uid).val() === true || (auth.uid === $uid && newData.val() > now && newData.val() <= (data.exists() && data.val() > now ? data.val() : now) + 43500000 && newData.parent().child('claimCode').val() !== data.parent().child('claimCode').val() && !root.child('elimu24/usedCodes/' + newData.parent().child('claimCode').val()).exists() && newData.parent().parent().parent().child('usedCodes/' + newData.parent().child('claimCode').val() + '/uid').val() === auth.uid))"
           },
           "lastDay": {
             ".write": "auth != null && auth.uid === $uid",
@@ -56,6 +56,10 @@
           "email": {
             ".write": "auth != null && auth.uid === $uid",
             ".validate": "newData.isString() && newData.val().length <= 100"
+          },
+          "claimCode": {
+            ".write": "auth != null && auth.uid === $uid",
+            ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{8,12}$/)"
           },
           "$other": {
             ".validate": false
@@ -103,24 +107,35 @@
           ".read": "auth != null && auth.uid === $uid"
         }
       },
-      "payments": {
+      "usedCodes": {
         ".read": "auth != null && root.child('elimu24/admins/' + auth.uid).val() === true",
-        "$uid": {
-          "$id": {
-            ".write": "auth != null && ((auth.uid === $uid && !data.exists()) || root.child('elimu24/admins/' + auth.uid).val() === true)",
-            ".validate": "newData.hasChildren(['code','phone','at'])",
-            "code": {
-              ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{8,12}$/)"
-            },
-            "phone": {
-              ".validate": "newData.isString() && newData.val().length <= 13"
-            },
-            "at": {
-              ".validate": "newData.isNumber()"
-            },
-            "$other": {
-              ".validate": false
-            }
+        ".indexOn": [
+          "at"
+        ],
+        "$code": {
+          ".read": "auth != null",
+          ".write": "auth != null && !data.exists() && $code.matches(/^[A-Z0-9]{8,12}$/)",
+          ".validate": "newData.hasChildren(['uid','at']) && newData.child('uid').val() === auth.uid",
+          "uid": {
+            ".validate": "newData.isString()"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "email": {
+            ".validate": "newData.isString() && newData.val().length <= 100"
+          },
+          "amount": {
+            ".validate": "newData.isNumber()"
+          },
+          "to": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "$other": {
+            ".validate": false
           }
         }
       }
