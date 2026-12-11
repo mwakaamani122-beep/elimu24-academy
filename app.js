@@ -8,7 +8,7 @@
   /* ---------- state (local only; see README: real points/payments need a backend) ---------- */
   function def() {
     return { name: "", classId: "", points: 0, cents: 0, solved: {}, streak: 0, lastDay: "",
-      premiumUntil: 0, correct: 0, answered: 0, requests: [], freeUsed: 0, freeDay: "", uid: "", email: "" };
+      premiumUntil: 0, correct: 0, answered: 0, requests: [], freeUsed: 0, freeDay: "", uid: "", email: "", homeClass: "" };
   }
   function load() {
     try { return Object.assign(def(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) { return def(); }
@@ -30,6 +30,10 @@
   }
   function ksh(c) { return "Ksh " + (c / 100).toFixed(2); }
   function level() { return Math.floor(S.points / 100) + 1; }
+  /* A student can only do quizzes in their own grade (homeClass). Other classes can be looked at, not played. */
+  function cname(id) { var c = E.classById(id); return c ? c.name : id; }
+  function locked() { return !!S.homeClass && S.classId !== S.homeClass; }
+  function lockMsg() { return "You can read here, but quizzes are only for " + cname(S.homeClass) + ", your grade."; }
   function isPremium() { return S.premiumUntil > Date.now(); }
   /* Free questions are counted for the whole app (all subjects together). Premium removes the limit. */
   function dayReset() { if (C.freeResetDaily && S.freeDay !== today()) { S.freeUsed = 0; S.freeDay = today(); } }
@@ -134,7 +138,7 @@
         '</b><small>' + done + "/" + tot + ' done</small><div class="bar"><i style="width:' + pct + '%"></i></div></button>';
     }).join("");
     var body = '<section class="card hi"><div><h2>Hi ' + h(S.name || "friend") + " 👋</h2><p>" + h(cls ? cls.name : "") +
-      " · Level " + level() + '</p><p>' + quotaLine() + '</p></div><button class="btn ghost" data-go="classes">Change class</button></section>' +
+      " · Level " + level() + '</p><p>' + quotaLine() + '</p>' + (locked() ? '<p>👀 Looking around. Your grade is ' + h(cname(S.homeClass)) + ".</p>" : "") + '</div><button class="btn ghost" data-go="classes">Change class</button></section>' +
       (has ? '<h2>Pick a subject</h2><div class="grid subs">' + cards + "</div>"
         : '<div class="card empty"><h3>Content for ' + h(cls ? cls.name : "this class") + " is coming soon 🚧</h3><p>Pick another class for now.</p></div>");
     $app.innerHTML = shell("home", body);
@@ -173,9 +177,10 @@
     var topics = (sub.topics || []).map(function (t) { return '<span class="tag">' + h(t) + "</span>"; }).join("");
     var body = '<button class="back" data-go="home">‹ Back</button><section class="card subhead"><span class="ico big">' + h(sub.icon) + "</span><div><h2>" + h(sub.name) +
       "</h2><p>" + h(sub.desc || "") + "</p></div></section>" +
-      '<section class="card"><h3>Quiz time 🎯</h3><p>' + sub.quiz.length + " questions · " + quotaLine() + "</p>" +
+      (locked() ? '<section class="card"><h3>👀 Just looking</h3><p>' + h(lockMsg()) + '</p><button class="btn" data-x="mygrade">Back to my grade</button></section>'
+      : '<section class="card"><h3>Quiz time 🎯</h3><p>' + sub.quiz.length + " questions · " + quotaLine() + "</p>" +
       '<button class="btn" data-quiz="' + h(sub.id) + '">Start quiz</button> ' +
-      (!isPremium() && freeLeft() <= 0 ? '<button class="btn ghost" data-go="premium">Unlock Premium</button>' : "") + "</section>" +
+      (!isPremium() && freeLeft() <= 0 ? '<button class="btn ghost" data-go="premium">Unlock Premium</button>' : "") + "</section>") +
       (topics ? '<h3>Topics</h3><div class="tags">' + topics + "</div>" : "") +
       "<h3>Lessons</h3>" + (lessons || '<div class="card empty"><p>Lessons for this subject are coming soon. Quizzes are ready now!</p></div>');
     $app.innerHTML = shell("learn", body);
@@ -191,12 +196,14 @@
     $app.innerHTML = shell("learn", '<button class="back" data-go="subject" data-sid="' + h(sub.id) + '">‹ Back</button><article class="card lesson"><h2>' +
       h(l.title) + "</h2>" + video + paras + (sub.lessons[route.i + 1]
       ? '<button class="btn" data-go="lesson" data-sid="' + h(sub.id) + '" data-i="' + (route.i + 1) + '">Next lesson ›</button>' : "") +
-      '<button class="btn ghost" data-quiz="' + h(sub.id) + '">Practise with a quiz</button></article>');
+      (locked() ? "" : '<button class="btn ghost" data-quiz="' + h(sub.id) + '">Practise with a quiz</button>') + "</article>");
   }
 
   /* ---------- quiz ---------- */
   function startQuiz(sid) {
     var cid = S.classId, sub = getSubject(cid, sid); if (!sub) return;
+    if (!S.homeClass) { S.homeClass = S.classId; save(); }
+    if (locked()) return toast("You can't do " + cname(S.classId) + " questions. Your grade is " + cname(S.homeClass) + ".");
     var left = freeLeft();
     if (left <= 0) return go("premium", { gate: 1 });
     var pool = [];
@@ -308,7 +315,7 @@
       if (nmEl) { S.name = nmEl.value.trim(); }
       if (!E.hasContent(d.pick)) { toast("This class is coming soon. Pick another for now."); if (!S.classId) return; return; }
       if (!S.name && !d.keep) { toast("Please type your name first."); return; }
-      S.classId = d.pick; save(); return go("home");
+      S.classId = d.pick; save(); if (locked()) toast(lockMsg()); return go("home");
     }
     if (d.quiz) return startQuiz(d.quiz);
     if (d.opt !== undefined) return answer(+d.opt);
@@ -332,6 +339,7 @@
   /* ---------- start ---------- */
   if (location.hash === "#admin") route = { v: "admin" };
   /* hooks for account.js and admin.js */
+  actions.mygrade = function () { S.classId = S.homeClass; save(); go("home"); };
   window.ELIMU.app = {
     S: S, h: h, go: go, render: render, toast: toast, shell: shell, topbar: topbar, nav: nav, save: save, hooks: hooks, def: def,
     route: function () { return route; }, isPremium: isPremium, fbOn: fbOn, ksh: ksh, getSubject: getSubject, youtubeId: youtubeId, ckey: ckey,
