@@ -120,22 +120,20 @@
 
   function vPremium() {
     var P = C.premium, r = app.route(), on = app.isPremium(), logged = !!S.uid && ready;
-    var wa = "https://wa.me/254" + String(P.mpesaNumber).replace(/^0/, "") + "?text=" + encodeURIComponent("Hello, I paid Ksh " + P.priceKsh + " for Elimu24 Premium. Name: " + (S.name || "") + ", email: " + (S.email || "") + ". M-Pesa message: ");
     var body = '<button class="back" data-go="home">‹ Back</button><section class="card"><h2>⭐ Premium</h2>' +
       (r.gate && !on ? '<p class="fb bad">You have used your ' + C.freeQuestions + " free questions. Unlock Premium to continue in every subject and class.</p>" : "") +
       (on ? '<p class="fb good">Premium is active for ' + app.timeLeft(S.premiumUntil) + " more (until " + new Date(S.premiumUntil).toLocaleString() + ").</p>" : "") +
       "<p>Ksh <b>" + P.priceKsh + "</b> unlocks <b>all questions</b> in all subjects and classes for <b>" + P.hours + " hours</b>.</p>";
     if (!S.uid) {
-      body += "<p>Create a free account first, so we can switch Premium on for you.</p>" +
+      body += "<p>Create a free account first, so Premium can be switched on for you.</p>" +
         '<button class="btn wide" data-go="login" data-mode="up">Create account</button><button class="btn ghost wide" data-go="login" data-mode="in">Log in</button>';
     } else {
       body += '<ol class="steps"><li>Send Ksh ' + P.priceKsh + " by M-Pesa to <b>" + h(P.mpesaNumber) + "</b> (" + h(P.mpesaName) + ").</li>" +
-        "<li>Type the M-Pesa code from the message (example: <b>SHK4X9Y2AB</b>) and your phone number.</li><li>We check it and switch Premium on. This page updates by itself.</li></ol>" +
-        '<label class="field">M-Pesa code<input id="pay-code" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="e.g. SHK4X9Y2AB"></label>' +
-        '<label class="field">Phone you paid from<input id="pay-phone" type="tel" maxlength="13" placeholder="07XXXXXXXX"></label>' +
-        '<button class="btn wide" data-x="pay"' + (logged ? "" : " disabled") + ">I have paid</button>" +
-        (S.payAt && !on ? '<p class="fb good">Request sent ' + new Date(S.payAt).toLocaleTimeString() + ". Waiting for approval…</p>" : "") +
-        '<a class="btn ghost wide" target="_blank" rel="noopener" href="' + wa + '">Message us on WhatsApp (faster)</a>';
+        "<li>Copy the M-Pesa message you receive.</li><li>Paste it below and tap <b>Activate</b>. Premium opens at once.</li></ol>" +
+        '<label class="field">M-Pesa message<textarea id="pay-msg" rows="4" autocomplete="off" placeholder="Paste the whole M-Pesa message here"></textarea></label>' +
+        '<button class="btn wide" data-x="pay"' + (logged && !busyPay ? "" : " disabled") + ">" + (busyPay ? "Checking…" : "Activate") + "</button>" +
+        (payMsg ? '<p class="fb bad">' + h(payMsg) + "</p>" : "") +
+        '<p class="note">Each M-Pesa code can be used only once. Problems? <a target="_blank" rel="noopener" href="https://wa.me/254' + h(String(P.mpesaNumber).replace(/^0/, "")) + '">Message us on WhatsApp</a>.</p>';
     }
     app.root.innerHTML = app.shell("profile", body + "</section>");
   }
@@ -191,15 +189,52 @@
       app.go("welcome");
     }).catch(function () { toast("Could not log out. Check the internet."); });
   });
+  /* ---- reading and checking the pasted M-Pesa message ---- */
+  function parseMsg(raw) {
+    var t = String(raw || "").replace(/\s+/g, " ").trim(), P = C.premium;
+    var c = t.match(/^([A-Z0-9]{10})\s+Confirmed/i);
+    if (!c) { if (!P.requireMessage && /^[A-Za-z0-9]{10}$/.test(t)) return { code: t.toUpperCase() }; return null; }
+    var a = t.match(/Ksh\.?\s?([\d,]+(?:\.\d{1,2})?)\s+(?:sent to|paid to)\s+(.+?)\s+((?:\+?254|0)\s?[\d ]{8,11}\d)?\s*on\s+(\d{1,2})\/(\d{1,2})\/(\d{2,4})\s+at\s+(\d{1,2}):(\d{2})\s?([AP]M)/i);
+    if (!a) return null;
+    var h12 = +a[7] % 12 + (/p/i.test(a[9]) ? 12 : 0), yr = +a[6] < 100 ? 2000 + +a[6] : +a[6];
+    return { code: c[1].toUpperCase(), amount: parseFloat(a[1].replace(/,/g, "")), to: a[2].replace(/[.\s]+$/, "").toUpperCase().slice(0, 40), toPhone: (a[3] || "").replace(/\D/g, ""),
+      ts: Date.UTC(yr, +a[5] - 1, +a[4], h12 - 3, +a[8]) };   // M-Pesa times are Kenya time (UTC+3)
+  }
+  function problem(p, now) {
+    var P = C.premium;
+    if (!p.amount) return "";   // code only (only when requireMessage is off)
+    if (p.amount < P.priceKsh) return "That payment is less than Ksh " + P.priceKsh + ".";
+    var words = String(P.mpesaName).toUpperCase().split(/\s+/), okName = words.every(function (w) { return p.to.indexOf(w) >= 0; });
+    var okNum = p.toPhone && p.toPhone.slice(-9) === String(P.mpesaNumber).replace(/\D/g, "").slice(-9);
+    if (!okName && !okNum) return "This payment was not sent to " + P.mpesaName + " (" + P.mpesaNumber + ").";
+    if (now - p.ts > (P.maxAgeMinutes || 60) * 60000) return "This payment is too old. Only payments made in the last " + (P.maxAgeMinutes || 60) + " minutes can be used.";
+    if (p.ts - now > 10 * 60000) return "The date in this message looks wrong.";
+    return "";
+  }
+  var payMsg = "", busyPay = false;
+  function say(m) { payMsg = m; busyPay = false; app.render(); }
   app.on("pay", function () {
-    var code = (document.getElementById("pay-code").value || "").trim().toUpperCase(), ph = (document.getElementById("pay-phone").value || "").replace(/[\s+-]/g, "");
-    if (!/^[A-Z0-9]{8,12}$/.test(code)) return toast("Type the M-Pesa code exactly as in the message.");
-    if (!/^(0|254)?[17]\d{8}$/.test(ph)) return toast("Type your phone number, e.g. 0712345678.");
-    if (!ready) return toast("Connecting… try again in a moment.");
-    var ref = db().ref(ROOT + "/payments/" + S.uid).push();
-    ref.set({ code: code, phone: ph, at: Date.now() }).then(function () {
-      S.payAt = Date.now(); localSave(); toast("Sent. We will unlock Premium soon."); app.render();
-    }).catch(function () { toast("Could not send. Check the internet."); });
+    var el = document.getElementById("pay-msg"), p = parseMsg(el && el.value);
+    if (busyPay) return;
+    if (!p) return say("We could not read that message. Paste the whole M-Pesa message you received after paying.");
+    if (!ready) return say("Connecting… try again in a moment.");
+    busyPay = true; payMsg = ""; app.render();
+    var P = C.premium, root = db().ref(ROOT), offset = 0;
+    db().ref(".info/serverTimeOffset").once("value").then(function (o) { offset = +o.val() || 0; }, function () {}).then(function () {
+      var now = Date.now() + offset, bad = problem(p, now);
+      if (bad) return say(bad);
+      return root.child("usedCodes/" + p.code).once("value").then(function (u) {
+        if (u.val()) return say("That M-Pesa code has already been used.");
+        var until = Math.max(now, S.premiumUntil > now ? S.premiumUntil : 0) + P.hours * 3600 * 1000, up = {};
+        up["users/" + S.uid + "/premiumUntil"] = until;
+        up["users/" + S.uid + "/claimCode"] = p.code;
+        up["usedCodes/" + p.code] = { uid: S.uid, at: now, name: S.name || "", email: S.email || "", amount: p.amount || P.priceKsh, to: p.to || "" };
+        return root.update(up).then(function () {
+          S.premiumUntil = until; localSave(); busyPay = false; payMsg = "";
+          toast("Premium unlocked! 🎉" + (p.to ? " Payment to " + p.to + " confirmed." : "")); app.go("premium");
+        }, function () { say("Could not activate. That code may already be used, or there is no internet."); });
+      }, function () { say("Could not check. Check your internet and try again."); });
+    });
   });
   app.on("boardreload", function () { board = null; app.render(); });
 
