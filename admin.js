@@ -59,6 +59,11 @@
     }).join("") || '<div class="card"><p>No activations yet.</p></div>';
     return "<p>Every student activation, newest first. Compare the code with your M-Pesa messages. If a code is not in your messages it is fake: tap Revoke.</p>" + rows + '<button class="btn ghost wide" data-x="admreload">Refresh</button>';
   }
+  function gradeSel(u) {
+    var cur = u.homeClass || u.classId || "";
+    return '<label class="field">Grade (quizzes are limited to this)<select id="gr-' + h(u.uid) + '">' + E.classes.map(function (c) {
+      return '<option value="' + c.id + '"' + (c.id === cur ? " selected" : "") + ">" + h(c.name) + "</option>"; }).join("") + '</select></label><button class="btn ghost" data-x="admgrade" data-u="' + h(u.uid) + '">Set grade</button> ';
+  }
   function stuTab() {
     if (A.loading || !A.users) return '<div class="card"><p>Loading…</p></div>';
     var q = A.q.toLowerCase(), list = A.users.filter(function (u) { return !q || (u.name || "").toLowerCase().indexOf(q) >= 0 || (u.email || "").toLowerCase().indexOf(q) >= 0; });
@@ -66,7 +71,7 @@
     var rows = list.slice(0, 30).map(function (u) {
       var on = (u.premiumUntil || 0) > Date.now();
       return '<div class="card"><b>' + h(u.name || "(no name)") + "</b> · " + h(u.classId || "") + "<p>" + h(u.email || "") + "</p><p>⭐ " + (u.points || 0) + " · " + h(app.ksh(u.cents || 0)) +
-        " · " + (on ? "Premium until " + h(when(u.premiumUntil)) : "Free") + '</p><button class="btn" data-x="admgive" data-u="' + h(u.uid) + '">+' + C.premium.hours + 'h Premium</button>' +
+        " · " + (on ? "Premium until " + h(when(u.premiumUntil)) : "Free") + '</p>' + gradeSel(u) + '<button class="btn" data-x="admgive" data-u="' + h(u.uid) + '">+' + C.premium.hours + 'h Premium</button>' +
         (on ? '<button class="btn danger" data-x="admtake" data-u="' + h(u.uid) + '">Remove</button>' : "") + "</div>";
     }).join("");
     return '<label class="field">Search name or email<input id="adm-q" value="' + h(A.q) + '"></label><button class="btn wide" data-x="admsearch">Search</button>' +
@@ -116,6 +121,10 @@
   app.on("admrevoke", function (d) {
     var r = A.pays[+d.i]; if (!r || !confirm("Remove Premium from " + (r.name || "this student") + "?")) return;
     grant(r.uid, 0).then(function () { toast("Premium removed"); loadTab(); }).catch(function () { toast("Not saved."); });
+  });
+  app.on("admgrade", function (d) {
+    var v = document.getElementById("gr-" + d.u).value;
+    ref("users/" + d.u + "/homeClass").set(v).then(function () { toast("Grade changed ✓"); var u = A.users.filter(function (x) { return x.uid === d.u; })[0]; if (u) u.homeClass = v; again(); }).catch(function () { toast("Not saved. Are you an admin?"); });
   });
   app.on("admgive", function (d) {
     grant(d.u, C.premium.hours).then(function () { toast("Premium added ✓"); loadTab(); }).catch(function () { toast("Not saved. Are you an admin?"); });
