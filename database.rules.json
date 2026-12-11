@@ -61,6 +61,10 @@
             ".write": "auth != null && auth.uid === $uid",
             ".validate": "newData.isString() && newData.val().matches(/^[A-Z0-9]{8,12}$/)"
           },
+          "homeClass": {
+            ".write": "auth != null && ((auth.uid === $uid && !data.exists()) || root.child('elimu24/admins/' + auth.uid).val() === true)",
+            ".validate": "newData.isString() && newData.val().length <= 10"
+          },
           "$other": {
             ".validate": false
           }
