@@ -54,9 +54,13 @@
     if (c.name && !S.name) S.name = c.name;
   }
   function watchPremium() {
-    var ref = me().child("premiumUntil");
-    if (watching) watching.off();
-    watching = ref;
+    var ref = me().child("premiumUntil"), gref = me().child("homeClass");
+    if (watching) { watching.off(); if (watching.g) watching.g.off(); }
+    watching = ref; ref.g = gref;
+    gref.on("value", function (s) {
+      var v = s.val();
+      if (v && v !== S.homeClass) { S.homeClass = v; if (!S.classId || ready) S.classId = v; localSave(); app.render(); }
+    }, function () {});
     ref.on("value", function (s) {
       var v = s.val() || 0;
       if (v !== S.premiumUntil) {
@@ -71,14 +75,18 @@
 
   function onUser(u) {
     ready = false; lastPush = "";
-    if (!u) { if (watching) { watching.off(); watching = null; } return; }
+    if (!u) { if (watching) { watching.off(); if (watching.g) watching.g.off(); watching = null; } return; }
     S.uid = u.uid; S.email = u.email || ""; localSave();
     db().ref(ROOT + "/users/" + u.uid).once("value").then(function (s) {
-      merge(s.val());
-      S.premiumUntil = (s.val() && s.val().premiumUntil) || 0;
+      var cv = s.val() || {};
+      merge(cv);
+      S.premiumUntil = cv.premiumUntil || 0;
+      var setHome = null;
+      if (cv.homeClass) { S.homeClass = cv.homeClass; if (!S.classId) S.classId = cv.homeClass; }
+      else if (S.homeClass || S.classId) { S.homeClass = S.homeClass || S.classId; setHome = S.homeClass; }
       localSave(); ready = true;
       watchPremium();
-      return push();
+      return (setHome ? me().child("homeClass").set(setHome).catch(function () {}) : Promise.resolve()).then(function () { return push(); });
     }).then(function () {
       var r = app.route().v;
       if (r === "login" || r === "welcome") app.go(S.classId ? "home" : "welcome"); else app.render();
@@ -183,7 +191,7 @@
   app.on("logout", function () {
     if (!confirm("Log out? Your progress stays saved online.")) return;
     push().then(function () { return auth().signOut(); }).then(function () {
-      if (watching) { watching.off(); watching = null; }
+      if (watching) { watching.off(); if (watching.g) watching.g.off(); watching = null; }
       ready = false;
       Object.keys(S).forEach(function (k) { delete S[k]; }); Object.assign(S, app.def()); localSave();
       app.go("welcome");
