@@ -1,5 +1,5 @@
 /* Elimu24 admin panel. Open the site with #admin at the end of the link.
-   Tabs: Payments (approve Premium), Students (search, give or remove Premium), Videos (lesson videos). */
+   Tabs: Activations (check payments, revoke fakes), Students (search, give or remove Premium), Videos (lesson videos). */
 (function () {
   "use strict";
   var E = window.ELIMU, app = E.app, C = window.ELIMU_CONFIG, h = app.h, toast = app.toast, ROOT = C.dbRoot;
@@ -26,11 +26,8 @@
     A.loading = true; again();
     var p;
     if (A.tab === "pay") {
-      p = ref("payments").once("value").then(function (s) {
-        var list = [], v = s.val() || {};
-        Object.keys(v).forEach(function (uid) { Object.keys(v[uid]).forEach(function (id) { list.push({ uid: uid, id: id, code: v[uid][id].code, phone: v[uid][id].phone, at: v[uid][id].at }); }); });
-        list.sort(function (a, b) { return a.at - b.at; });
-        return Promise.all(list.map(function (r) { return ref("users/" + r.uid).once("value").then(function (u) { r.user = u.val() || {}; }); })).then(function () { A.pays = list; });
+      p = ref("usedCodes").orderByChild("at").limitToLast(40).once("value").then(function (s) {
+        var l = []; s.forEach(function (c) { var v = c.val(); v.code = c.key; l.push(v); }); A.pays = l.reverse();
       });
     } else if (A.tab === "stu") {
       p = ref("users").once("value").then(function (s) {
@@ -52,15 +49,15 @@
   function when(ts) { return ts ? new Date(ts).toLocaleString() : ""; }
   function tabs() {
     function t(k, l) { return '<button class="pill' + (A.tab === k ? " on" : "") + '" data-x="admtab" data-t="' + k + '">' + l + "</button>"; }
-    return '<div class="pills">' + t("pay", "💳 Payments") + t("stu", "👩‍🎓 Students") + t("vid", "🎬 Videos") + "</div>";
+    return '<div class="pills">' + t("pay", "💳 Activations") + t("stu", "👩‍🎓 Students") + t("vid", "🎬 Videos") + "</div>";
   }
   function payTab() {
     if (A.loading || !A.pays) return '<div class="card"><p>Loading…</p></div>';
-    if (!A.pays.length) return '<div class="card"><p>No payment requests waiting. 🎉</p></div><button class="btn ghost wide" data-x="admreload">Refresh</button>';
-    return A.pays.map(function (r, i) {
-      return '<div class="card"><b>' + h(r.user.name || "(no name)") + "</b><p>" + h(r.user.email || "") + "</p><p>M-Pesa code: <b>" + h(r.code) + "</b><br>Phone: " + h(r.phone) +
-        "<br>Sent: " + h(when(r.at)) + '</p><button class="btn" data-x="admok" data-i="' + i + '">Approve ' + C.premium.hours + 'h</button><button class="btn danger" data-x="admno" data-i="' + i + '">Reject</button></div>';
-    }).join("") + '<button class="btn ghost wide" data-x="admreload">Refresh</button>';
+    var rows = A.pays.map(function (r, i) {
+      return '<div class="card"><b>' + h(r.name || "(no name)") + "</b> · Ksh " + h(r.amount) + "<p>" + h(r.email || "") + "<br>M-Pesa code: <b>" + h(r.code) + "</b><br>Paid to: " + h(r.to || "(code only)") +
+        "<br>Activated: " + h(when(r.at)) + '</p><button class="btn danger" data-x="admrevoke" data-i="' + i + '">Revoke Premium</button></div>';
+    }).join("") || '<div class="card"><p>No activations yet.</p></div>';
+    return "<p>Every student activation, newest first. Compare the code with your M-Pesa messages. If a code is not in your messages it is fake: tap Revoke.</p>" + rows + '<button class="btn ghost wide" data-x="admreload">Refresh</button>';
   }
   function stuTab() {
     if (A.loading || !A.users) return '<div class="card"><p>Loading…</p></div>';
@@ -116,13 +113,9 @@
   app.on("admtab", function (d) { A.tab = d.t; if (d.t === "vid") again(); else loadTab(); });
   app.on("admreload", loadTab);
   app.on("admsearch", function () { A.q = (document.getElementById("adm-q").value || "").trim(); again(); });
-  app.on("admok", function (d) {
-    var r = A.pays[+d.i]; if (!r) return;
-    grant(r.uid, C.premium.hours, r).then(function () { toast("Approved ✓"); loadTab(); }).catch(function () { toast("Not saved. Are you an admin?"); });
-  });
-  app.on("admno", function (d) {
-    var r = A.pays[+d.i]; if (!r || !confirm("Reject this request?")) return;
-    ref("payments/" + r.uid + "/" + r.id).remove().then(function () { toast("Rejected"); loadTab(); }).catch(function () { toast("Not saved."); });
+  app.on("admrevoke", function (d) {
+    var r = A.pays[+d.i]; if (!r || !confirm("Remove Premium from " + (r.name || "this student") + "?")) return;
+    grant(r.uid, 0).then(function () { toast("Premium removed"); loadTab(); }).catch(function () { toast("Not saved."); });
   });
   app.on("admgive", function (d) {
     grant(d.u, C.premium.hours).then(function () { toast("Premium added ✓"); loadTab(); }).catch(function () { toast("Not saved. Are you an admin?"); });
