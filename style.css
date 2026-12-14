@@ -58,3 +58,6 @@ button{font:inherit;color:inherit;cursor:pointer}
 .pill{border:2px solid var(--line);background:var(--card);border-radius:99px;padding:8px 14px;font-weight:800}
 .pill.on{background:var(--pri);border-color:var(--pri);color:#fff}
 .row.me{outline:3px solid var(--pri)}
+.cover{height:150px;border-radius:16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;margin-bottom:12px;color:#fff;text-align:center;padding:10px;background:linear-gradient(135deg,#5b5bf0,#8a5bf0)}
+.cover.sw{background:linear-gradient(135deg,#0f9d6b,#2cc4a0)}.cover span{font-size:44px}.cover i{font-style:normal;font-weight:800}
+.sec summary{cursor:pointer}.sec.soon{display:flex;justify-content:space-between;align-items:center;opacity:.75}.sec h4{margin:12px 0 4px}
