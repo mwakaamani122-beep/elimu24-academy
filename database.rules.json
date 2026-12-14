@@ -142,6 +142,10 @@
             ".validate": false
           }
         }
+      },
+      "setbookContent": {
+        ".read": true,
+        ".write": "auth != null && root.child('elimu24/admins/' + auth.uid).val() === true"
       }
     }
   }
