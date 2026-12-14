@@ -184,7 +184,7 @@
       return '<button class="row" data-go="subject" data-sid="' + h(s.id) + '"><span class="ico">' + h(s.icon) + "</span><span><b>" + h(s.name) +
         "</b><small>" + h(s.desc || "") + '</small></span><em>›</em></button>';
     }).join("");
-    $app.innerHTML = shell("learn", "<h2>" + h(cls.name) + " subjects</h2>" + rows +
+    $app.innerHTML = shell("learn", "<h2>" + h(cls.name) + " subjects</h2>" + rows + (hooks.booksCard ? hooks.booksCard() : "") +
       '<button class="btn ghost wide" data-go="classes">Browse other classes</button>');
   }
 
